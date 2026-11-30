@@ -6,6 +6,7 @@ ARG GZIP_VERSION=1.13-1+deb13u1
 ARG APT_VERSION=3.0.4
 ARG LIBAPT_VERSION=3.0.4
 ARG ZLIB_VERSION=1:1.3.dfsg+really1.3.1-1+deb13u1
+ARG LIBZSTD_VERSION=1.5.7+dfsg-1+deb13u1
 ARG PCRE2_VERSION=10.46-1~deb13u3
 ARG SQLITE3_VERSION=3.46.1-7+deb13u2
 ARG LIBSSL_VERSION=3.5.7-1~deb13u3
@@ -22,6 +23,7 @@ RUN set -eux; \
       "apt=${APT_VERSION}" \
       "libapt-pkg7.0=${LIBAPT_VERSION}" \
       "zlib1g=${ZLIB_VERSION}" \
+      "libzstd1=${LIBZSTD_VERSION}" \
       "libpcre2-8-0=${PCRE2_VERSION}" \
       "libsqlite3-0=${SQLITE3_VERSION}" \
       "libssl3t64=${LIBSSL_VERSION}" \
@@ -31,6 +33,7 @@ RUN set -eux; \
     test "$(dpkg-query -W -f='${Version}' apt)" = "${APT_VERSION}"; \
     test "$(dpkg-query -W -f='${Version}' libapt-pkg7.0)" = "${LIBAPT_VERSION}"; \
     test "$(dpkg-query -W -f='${Version}' zlib1g)" = "${ZLIB_VERSION}"; \
+    test "$(dpkg-query -W -f='${Version}' libzstd1)" = "${LIBZSTD_VERSION}"; \
     test "$(dpkg-query -W -f='${Version}' libpcre2-8-0)" = "${PCRE2_VERSION}"; \
     test "$(dpkg-query -W -f='${Version}' libsqlite3-0)" = "${SQLITE3_VERSION}"; \
     test "$(dpkg-query -W -f='${Version}' libssl3t64)" = "${LIBSSL_VERSION}"; \
