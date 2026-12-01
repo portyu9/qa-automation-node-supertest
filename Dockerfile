@@ -1,14 +1,16 @@
 FROM node:24.22.3-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0
 
 ARG GZIP_VERSION=1.13-1+deb13u1
-# Pinned Debian 13 fixes from the exact Trivy image evidence. Never suppress
-# HIGH/CRITICAL scan failures; retain exact versions as reproducible contracts.
+# Debian 13 security floors from exact Trivy evidence. Refreshed digest images
+# may contain newer OpenSSL packages: never downgrade them to obsolete pins.
+# Keep HIGH/CRITICAL scanner veto and exact other package contracts.
 ARG APT_VERSION=3.0.4
 ARG LIBAPT_VERSION=3.0.4
 ARG ZLIB_VERSION=1:1.3.dfsg+really1.3.1-1+deb13u1
 ARG LIBZSTD_VERSION=1.5.7+dfsg-1+deb13u1
 ARG PCRE2_VERSION=10.46-1~deb13u3
 ARG SQLITE3_VERSION=3.46.1-7+deb13u2
+# OpenSSL security version floors, not unconditional downgrade targets.
 ARG LIBSSL_VERSION=3.5.7-1~deb13u3
 ARG OPENSSL_LEGACY_VERSION=3.5.7-1~deb13u3
 ARG PERL_BASE_VERSION=5.40.1-6+deb13u1
@@ -26,8 +28,8 @@ RUN set -eux; \
       "libzstd1=${LIBZSTD_VERSION}" \
       "libpcre2-8-0=${PCRE2_VERSION}" \
       "libsqlite3-0=${SQLITE3_VERSION}" \
-      "libssl3t64=${LIBSSL_VERSION}" \
-      "openssl-provider-legacy=${OPENSSL_LEGACY_VERSION}" \
+      "libssl3t64" \
+      "openssl-provider-legacy" \
       "perl-base=${PERL_BASE_VERSION}"; \
     test "$(dpkg-query -W -f='${Version}' gzip)" = "${GZIP_VERSION}"; \
     test "$(dpkg-query -W -f='${Version}' apt)" = "${APT_VERSION}"; \
@@ -36,9 +38,10 @@ RUN set -eux; \
     test "$(dpkg-query -W -f='${Version}' libzstd1)" = "${LIBZSTD_VERSION}"; \
     test "$(dpkg-query -W -f='${Version}' libpcre2-8-0)" = "${PCRE2_VERSION}"; \
     test "$(dpkg-query -W -f='${Version}' libsqlite3-0)" = "${SQLITE3_VERSION}"; \
-    test "$(dpkg-query -W -f='${Version}' libssl3t64)" = "${LIBSSL_VERSION}"; \
-    test "$(dpkg-query -W -f='${Version}' openssl-provider-legacy)" = "${OPENSSL_LEGACY_VERSION}"; \
+    dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libssl3t64)" ge "${LIBSSL_VERSION}"; \
+    dpkg --compare-versions "$(dpkg-query -W -f='${Version}' openssl-provider-legacy)" ge "${OPENSSL_LEGACY_VERSION}"; \
     test "$(dpkg-query -W -f='${Version}' perl-base)" = "${PERL_BASE_VERSION}"; \
+    test "$(dpkg-query -W -f='${Version}' libssl3t64)" = "$(dpkg-query -W -f='${Version}' openssl-provider-legacy)"; \
     rm -rf /var/lib/apt/lists/*
 RUN npm install --global --ignore-scripts npm@11.21.0 --no-audit --no-fund \
     && test "$(npm --version)" = "11.21.0" \
