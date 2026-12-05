@@ -329,10 +329,10 @@ for (const [label, tampered] of [
     'CMD ["node", "node_modules/jest/bin/jest.js", "--runInBand"]',
     'CMD ["npm", "test"]',
   )],
-  ['cleanup before install', dockerfile.replace(
-    'RUN test -f node_modules/jest/bin/jest.js',
-    'RUN npm ci --ignore-scripts --no-audit --no-fund\nRUN test -f node_modules/jest/bin/jest.js',
-  ).replace('RUN npm ci --ignore-scripts --no-audit --no-fund\n\n# npm is a build-time', '# npm is a build-time')],
+  ['missing locked install', dockerfile.replace(
+    'RUN npm ci --ignore-scripts --no-audit --no-fund',
+    'RUN echo install bypassed',
+  )],
 ]) {
   if (tampered === dockerfile || validateBuildOnlyNpmRuntime(tampered).length === 0) {
     errors.push('unsafe runtime npm mutation accepted: ' + label);
