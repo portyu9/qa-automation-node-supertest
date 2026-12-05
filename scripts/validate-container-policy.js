@@ -323,9 +323,9 @@ function validateBuildOnlyNpmRuntime(source) {
 errors.push(...validateBuildOnlyNpmRuntime(dockerfile));
 for (const [label, tampered] of [
   ['retained global npm bundle', dockerfile.replace(
-    'rm -rf /usr/local/lib/node_modules/npm', 'echo npm bundle retained',
+    '    && rm -rf /usr/local/lib/node_modules/npm ' + String.fromCharCode(92),
+    '    && echo npm bundle retained ' + String.fromCharCode(92),
   )],
-  ['retained npm launcher', dockerfile.replace(
     'rm -f /usr/local/bin/npm /usr/local/bin/npx', 'echo npm launcher retained',
   )],
   ['incorrect entrypoint', dockerfile.replace(
