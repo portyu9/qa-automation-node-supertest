@@ -97,6 +97,69 @@ test('Dependabot generated lock root can omit trusted override mirror but not re
   assert.equal(contractMutation.eligible, false);
 });
 
+test('signed indirect security patch is eligible only with unchanged lockfile contract', () => {
+  const f = npmFixture();
+  f.headPackage = structuredClone(f.basePackage);
+  f.headLock = structuredClone(f.baseLock);
+  const original = {
+    version: '1.2.3',
+    resolved: 'https://registry.npmjs.org/nested-kit/-/nested-kit-1.2.3.tgz',
+    integrity: 'sha512-' + 'a'.repeat(86) + '==',
+    dev: true,
+    dependencies: { which: '^2.0.1' },
+  };
+  f.baseLock.packages['node_modules/nested-kit'] = structuredClone(original);
+  f.headLock.packages['node_modules/nested-kit'] = {
+    ...original,
+    version: '1.2.4',
+    resolved: 'https://registry.npmjs.org/nested-kit/-/nested-kit-1.2.4.tgz',
+    integrity: 'sha512-' + 'b'.repeat(86) + '==',
+  };
+  const signed = [{
+    name: 'nested-kit', version: '1.2.4', dependencyType: 'indirect',
+    updateType: 'security-update:semver-patch',
+  }];
+  const assess = () => validateNpmSemanticChange(
+    f.basePackage, f.headPackage, f.baseLock, f.headLock, signed,
+  );
+  const accepted = assess();
+  assert.equal(accepted.eligible, true, accepted.reasons.join('; '));
+  assert.equal(accepted.changes[0].risk, 'patch');
+
+  signed[0].version = '1.2.5';
+  assert.equal(assess().eligible, false, 'signed version mismatch is forbidden');
+  signed[0].version = '1.2.4';
+  signed[0].updateType = 'version-update:semver-patch';
+  assert.equal(assess().eligible, false, 'routine indirect update is not trusted');
+  signed[0].updateType = 'security-update:semver-patch';
+  signed[0].dependencyType = 'direct:development';
+  assert.equal(assess().eligible, false, 'signed metadata must prove indirect origin');
+  signed[0].dependencyType = 'indirect';
+
+  const entry = f.headLock.packages['node_modules/nested-kit'];
+  entry.hasInstallScript = true;
+  assert.equal(assess().eligible, false, 'install script injection is forbidden');
+  delete entry.hasInstallScript;
+  entry.dependencies.which = '^9.0.0';
+  assert.equal(assess().eligible, false, 'dependency edge mutation is forbidden');
+  entry.dependencies.which = '^2.0.1';
+  entry.integrity = '';
+  assert.equal(assess().eligible, false, 'integrity cannot be removed');
+  entry.integrity = 'sha512-' + 'b'.repeat(86) + '==';
+  entry.resolved = 'https://evil.invalid/nested-kit.tgz';
+  assert.equal(assess().eligible, false, 'untrusted registry is forbidden');
+  entry.resolved = 'https://registry.npmjs.org/nested-kit/-/nested-kit-1.2.4.tgz';
+  entry.version = '2.0.0';
+  assert.equal(assess().eligible, false, 'major version change requires review');
+  entry.version = '1.2.4';
+
+  f.headLock.packages['node_modules/unrelated'] = { version: '1.0.0' };
+  assert.equal(assess().eligible, false, 'unsigned package addition is forbidden');
+  delete f.headLock.packages['node_modules/unrelated'];
+  f.headPackage.scripts.test = 'tampered';
+  assert.equal(assess().eligible, false, 'manifest scripts are immutable');
+});
+
 test('signed major npm version has exact metadata and immutable nondependency contract', () => {
   const f = npmFixture('^9.32.0', '^10.0.2');
   const signed = [{

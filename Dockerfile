@@ -66,8 +66,18 @@ RUN chown node:node /usr/src/app
 COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 
+# npm is a build-time tool only. npm 11 currently bundles vulnerable tar 7.x;
+# a forced tar 8.x swap breaks npm ci, so ship no npm CLI in the runtime image.
+# Preserve the complete offline Jest runner installed from the locked graph.
+RUN test -f node_modules/jest/bin/jest.js \
+    && rm -rf /usr/local/lib/node_modules/npm \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx \
+    && test ! -e /usr/local/lib/node_modules/npm \
+    && test ! -e /usr/local/bin/npm \
+    && test ! -e /usr/local/bin/npx
+
 COPY --chown=node:node . .
 
 USER node
 
-CMD ["npm", "test"]
+CMD ["node", "node_modules/jest/bin/jest.js", "--runInBand"]
