@@ -326,6 +326,7 @@ for (const [label, tampered] of [
     '    && rm -rf /usr/local/lib/node_modules/npm ' + String.fromCharCode(92),
     '    && echo npm bundle retained ' + String.fromCharCode(92),
   )],
+  ['retained npm launcher', dockerfile.replace(
     'rm -f /usr/local/bin/npm /usr/local/bin/npx', 'echo npm launcher retained',
   )],
   ['incorrect entrypoint', dockerfile.replace(
