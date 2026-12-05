@@ -303,8 +303,11 @@ function validateBuildOnlyNpmRuntime(source) {
   if (install < 0 || cleanup <= install || nonRoot <= cleanup || command <= nonRoot) {
     problems.push('locked npm ci, removal, non-root user and direct Jest startup must be ordered');
   }
+  const removal = '&& rm -rf /usr/local/lib/node_modules/npm ' + String.fromCharCode(92);
+  if (!source.split(/\\r?\\n/).some((line) => line.trim() === removal)) {
+    problems.push('runtime npm global package removal command is absent');
+  }
   for (const piece of [
-    'rm -rf /usr/local/lib/node_modules/npm',
     'rm -f /usr/local/bin/npm /usr/local/bin/npx',
     'test ! -e /usr/local/lib/node_modules/npm',
     'test ! -e /usr/local/bin/npm',
