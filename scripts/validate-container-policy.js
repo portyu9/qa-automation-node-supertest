@@ -282,10 +282,60 @@ for (const required of [
   'npm ci --ignore-scripts --no-audit --no-fund',
   'COPY --chown=node:node package.json package-lock.json ./',
   'USER node',
-  'CMD ["npm", "test"]',
+  'CMD ["node", "node_modules/jest/bin/jest.js", "--runInBand"]',
 ]) {
   if (!dockerfile.includes(required)) {
     errors.push(`Dockerfile is missing required deterministic runtime contract: ${required}`);
+  }
+}
+
+
+// npm 11's embedded tar 7.x is vulnerable; swapping tar 8.x in place breaks
+// npm ci. Allow npm only while materializing the hash-pinned dependency graph.
+// The final test image must have no npm/npx entry points or bundled npm graph.
+// Run Jest via its already-installed CLI under the same non-root account.
+function validateBuildOnlyNpmRuntime(source) {
+  const problems = [];
+  const install = source.indexOf('RUN npm ci --ignore-scripts --no-audit --no-fund');
+  const cleanup = source.indexOf('RUN test -f node_modules/jest/bin/jest.js');
+  const nonRoot = source.indexOf('\nUSER node\n');
+  const command = source.indexOf('CMD ["node", "node_modules/jest/bin/jest.js", "--runInBand"]');
+  if (install < 0 || cleanup <= install || nonRoot <= cleanup || command <= nonRoot) {
+    problems.push('locked npm ci, removal, non-root user and direct Jest startup must be ordered');
+  }
+  for (const piece of [
+    'rm -rf /usr/local/lib/node_modules/npm',
+    'rm -f /usr/local/bin/npm /usr/local/bin/npx',
+    'test ! -e /usr/local/lib/node_modules/npm',
+    'test ! -e /usr/local/bin/npm',
+    'test ! -e /usr/local/bin/npx',
+  ]) {
+    if (!source.includes(piece)) problems.push('runtime npm removal contract missing: ' + piece);
+  }
+  if (source.includes('CMD ["npm", "test"]')) {
+    problems.push('runtime cannot start through the removed npm CLI');
+  }
+  return problems;
+}
+errors.push(...validateBuildOnlyNpmRuntime(dockerfile));
+for (const [label, tampered] of [
+  ['retained global npm bundle', dockerfile.replace(
+    'rm -rf /usr/local/lib/node_modules/npm', 'echo npm bundle retained',
+  )],
+  ['retained npm launcher', dockerfile.replace(
+    'rm -f /usr/local/bin/npm /usr/local/bin/npx', 'echo npm launcher retained',
+  )],
+  ['incorrect entrypoint', dockerfile.replace(
+    'CMD ["node", "node_modules/jest/bin/jest.js", "--runInBand"]',
+    'CMD ["npm", "test"]',
+  )],
+  ['cleanup before install', dockerfile.replace(
+    'RUN test -f node_modules/jest/bin/jest.js',
+    'RUN npm ci --ignore-scripts --no-audit --no-fund\nRUN test -f node_modules/jest/bin/jest.js',
+  ).replace('RUN npm ci --ignore-scripts --no-audit --no-fund\n\n# npm is a build-time', '# npm is a build-time')],
+]) {
+  if (tampered === dockerfile || validateBuildOnlyNpmRuntime(tampered).length === 0) {
+    errors.push('unsafe runtime npm mutation accepted: ' + label);
   }
 }
 
@@ -299,5 +349,5 @@ const osPolicy = aptUpdates.length > 0
   ? 'exact-pinned and version-floor verified Debian security remediation'
   : 'immutable base OS';
 console.log(
-  `Container/runtime policy: supported Node majors [${supportedMajors}] match package/lock CI/Extended matrices, security Node [${securityMajors}], and the digest-pinned container; npm/toolchain is bound across CI/Extended/Security/container; ${osPolicy}, script-disabled install, and non-root runtime are consistent`
+  `Container/runtime policy: supported Node majors [${supportedMajors}] match package/lock CI/Extended matrices, security Node [${securityMajors}], and the digest-pinned container; npm/toolchain is bound across CI/Extended/Security/container; ${osPolicy}, script-disabled install, and non-root build-only npm with direct Jest runtime are consistent`
 );
