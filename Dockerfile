@@ -16,6 +16,8 @@ ARG OPENSSL_LEGACY_VERSION=3.5.7-1~deb13u3
 ARG PERL_BASE_VERSION=5.40.1-6+deb13u1
 ARG NPM_BRACE_EXPANSION_VERSION=5.0.12
 ARG NPM_UNDICI_VERSION=6.29.1
+# npm 11 still bundles vulnerable node-tar 7.x; pin a patched compatible 8.x release.
+ARG NPM_TAR_VERSION=8.0.5
 
 USER root
 RUN set -eux; \
@@ -48,15 +50,19 @@ RUN npm install --global --ignore-scripts npm@11.21.0 --no-audit --no-fund \
     && mkdir -p /tmp/npm-security \
     && brace_tgz="$(npm pack --silent --pack-destination /tmp/npm-security "brace-expansion@${NPM_BRACE_EXPANSION_VERSION}")" \
     && undici_tgz="$(npm pack --silent --pack-destination /tmp/npm-security "undici@${NPM_UNDICI_VERSION}")" \
-    && rm -rf /usr/local/lib/node_modules/npm/node_modules/brace-expansion /usr/local/lib/node_modules/npm/node_modules/undici \
-    && mkdir -p /usr/local/lib/node_modules/npm/node_modules/brace-expansion /usr/local/lib/node_modules/npm/node_modules/undici \
+    && tar_tgz="$(npm pack --silent --pack-destination /tmp/npm-security "tar@${NPM_TAR_VERSION}")" \
+    && rm -rf /usr/local/lib/node_modules/npm/node_modules/brace-expansion /usr/local/lib/node_modules/npm/node_modules/undici /usr/local/lib/node_modules/npm/node_modules/tar \
+    && mkdir -p /usr/local/lib/node_modules/npm/node_modules/brace-expansion /usr/local/lib/node_modules/npm/node_modules/undici /usr/local/lib/node_modules/npm/node_modules/tar \
     && tar -xzf "/tmp/npm-security/${brace_tgz}" -C /usr/local/lib/node_modules/npm/node_modules/brace-expansion --strip-components=1 \
     && tar -xzf "/tmp/npm-security/${undici_tgz}" -C /usr/local/lib/node_modules/npm/node_modules/undici --strip-components=1 \
+    && tar -xzf "/tmp/npm-security/${tar_tgz}" -C /usr/local/lib/node_modules/npm/node_modules/tar --strip-components=1 \
     && rm -rf /tmp/npm-security \
     && test "$(node -p "require('/usr/local/lib/node_modules/npm/node_modules/brace-expansion/package.json').version")" = "${NPM_BRACE_EXPANSION_VERSION}" \
     && test "$(node -p "require('/usr/local/lib/node_modules/npm/node_modules/undici/package.json').version")" = "${NPM_UNDICI_VERSION}" \
+    && test "$(node -p "require('/usr/local/lib/node_modules/npm/node_modules/tar/package.json').version")" = "${NPM_TAR_VERSION}" \
     && node -e "require('/usr/local/lib/node_modules/npm/node_modules/brace-expansion')" \
     && node -e "require('/usr/local/lib/node_modules/npm/node_modules/undici')" \
+    && node -e "const tar = require('/usr/local/lib/node_modules/npm/node_modules/tar'); if (typeof tar.x !== 'function' || typeof tar.c !== 'function') process.exit(1)" \
     && test "$(npm --version)" = "11.21.0" \
     && npm cache clean --force
 
