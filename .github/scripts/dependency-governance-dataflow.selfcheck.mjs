@@ -54,3 +54,20 @@ test('privileged workflow projects only bounded scalar event inputs', () => {
   assert.doesNotMatch(workflow, /ref:\s*\$\{\{\s*github\.event\.pull_request\.head/u);
   assert.doesNotMatch(workflow, /ref:\s*\$\{\{\s*github\.event\.workflow_run\.head_sha/u);
 });
+
+test('privileged governance admits only the protected default branch', () => {
+  const workflow = readFileSync('.github/workflows/dependency-governance.yml', 'utf8');
+  const sections = workflow.split('\n  govern:\n');
+  assert.equal(sections.length, 2);
+  const guard = sections[1].split('    runs-on:')[0].trimEnd();
+  assert.equal(
+    guard,
+    [
+      '    name: govern-dependabot',
+      '    if: >-',
+      "      github.event_name != 'pull_request' &&",
+      "      github.ref == 'refs/heads/main' &&",
+      "      github.event.repository.default_branch == 'main'",
+    ].join('\n'),
+  );
+});
