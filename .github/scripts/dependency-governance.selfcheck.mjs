@@ -687,7 +687,8 @@ test('base-convergence reconciliation remains bounded and validates its pass cei
 
 test('privileged workflow never checks out the dependency PR head', () => {
   const workflow = readFileSync('.github/workflows/dependency-governance.yml', 'utf8');
-  assert.match(workflow, /pull_request_target:/);
+  assert.doesNotMatch(workflow, /pull_request_target:/);
+  assert.match(workflow, /dependency-governance-signal/);
   assert.match(workflow, /workflow_run:/);
   assert.match(workflow, /schedule:/);
   assert.match(workflow, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
