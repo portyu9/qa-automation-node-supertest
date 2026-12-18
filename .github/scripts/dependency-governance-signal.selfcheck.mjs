@@ -18,7 +18,7 @@ function validateSignal(source) {
   if (!/^permissions: \{\}$/m.test(source) || (source.match(/^\s*permissions:/gm) || []).length !== 1) {
     problems.push('signal must have zero token permissions');
   }
-  if (/^\s*(?:uses|env|shell|container|services|environment|defaults|paths|paths-ignore):/m.test(source)) {
+  if (/^\s*(?:-\s*)?(?:uses|env|shell|container|services|environment|defaults|paths|paths-ignore):/m.test(source)) {
     problems.push('signal must not execute PR code or acquire credentials/dependencies');
   }
   if (/\b(?:secrets|github\.token)\b/.test(source)) problems.push('credential access');
@@ -64,8 +64,8 @@ test('notification cannot replace any independent exact-head qualification gate'
   assert.equal(config.ownerApprovalRequired, true);
   assert.match(worker, /TARGET_PR_NUMBER:/);
   assert.match(worker, /WORKFLOW_RUN_HEAD_BRANCH:/);
-  assert.match(worker, /ref: \${'$'}\{\{ github\.event\.repository\.default_branch \}\}/);
-  assert.doesNotMatch(worker, /ref:\s*\${'$'}\{\{\s*github\.event\.(pull_request\.head|workflow_run\.head_sha)/);
+  assert.match(worker, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
+  assert.doesNotMatch(worker, /ref:\s*\$\{\{\s*github\.event\.(pull_request\.head|workflow_run\.head_sha)/);
 });
 test('bridge implementation and regression checks are protected control-plane paths', () => {
   for (const path of [signalPath, checkPath]) {
