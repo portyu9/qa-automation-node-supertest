@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { validateAudit } = require('./validate-npm-audit');
+const { validateAudit, readAudit } = require('./validate-npm-audit');
 const clean = () => ({
   auditReportVersion: 2, vulnerabilities: {},
   metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 }, dependencies: { total: 433 } },
@@ -61,4 +61,20 @@ test('candidate evidence has no privileged publisher, secret access or shared ca
   const config = JSON.parse(fs.readFileSync('.github/dependency-governance.json', 'utf8'));
   assert.ok(config.manualReviewPaths.includes('.github/workflows/dependency-lock-candidate.yml'));
   assert.ok(config.requiredWorkflows.every((entry) => entry.workflow !== 'dependency-lock-candidate'));
+});
+
+test('single-read evidence parsing rejects missing, empty and malformed files', () => {
+  const path = require('node:path');
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'qa-npm-audit-'));
+  const file = path.join(root, 'audit.json');
+  try {
+    assert.throws(() => readAudit(undefined));
+    assert.throws(() => readAudit(file));
+    fs.writeFileSync(file, ' \n');
+    assert.throws(() => readAudit(file));
+    fs.writeFileSync(file, '{');
+    assert.throws(() => readAudit(file));
+    fs.writeFileSync(file, JSON.stringify(clean()));
+    assert.deepEqual(readAudit(file), clean());
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

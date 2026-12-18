@@ -29,13 +29,21 @@ function validateAudit(report, status) {
   return counts;
 }
 
-module.exports = { validateAudit };
+function readAudit(file) {
+  if (typeof file !== 'string' || !file) throw new Error('Missing npm audit JSON path');
+  // Read once; existence/stat checks before opening introduce a TOCTOU race.
+  // Missing files and I/O errors remain fatal instead of being clean evidence.
+  const content = fs.readFileSync(file, 'utf8');
+  if (content.trim().length === 0) throw new Error('Empty npm audit JSON evidence');
+  return JSON.parse(content);
+}
+
+module.exports = { validateAudit, readAudit };
 if (require.main === module) {
   const file = process.argv[2];
-  if (!file || !fs.existsSync(file) || fs.statSync(file).size === 0) throw new Error('Missing npm audit JSON file');
   const statusText = process.env.AUDIT_STATUS;
   if (!/^\d+$/.test(statusText || '')) throw new Error('Missing numeric npm audit exit status');
-  const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const report = readAudit(file);
   validateAudit(report, Number(statusText));
   const summary = [
     '### npm advisory gate', '',
