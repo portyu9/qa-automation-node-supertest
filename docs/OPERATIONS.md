@@ -195,3 +195,13 @@ Automation proposes changes; support-policy fit, test evidence, and release-impa
 - [`TEST_STRATEGY.md`](TEST_STRATEGY.md) — risk-based layer selection and exit criteria.
 
 A strong Supertest framework makes the failed boundary obvious: application behavior, stateful in-process HTTP semantics, input policy, transport normalization, compatibility, listener runtime, packaged runtime, or explicit external dependency.
+
+## Autonomous Debian container remediation
+
+The image keeps its digest-pinned Node base and locked npm graph. Before installing npm, `scripts/refresh-debian-security.js` discovers the installed Debian package inventory and the base image's release codename. It uses isolated APT indexes and only the corresponding official Debian release, security and point-update repositories, authenticated with the image's Debian archive keyring. There are no hardcoded vulnerable package targets or alert IDs.
+
+The updater compares Debian versions with `dpkg`, never downgrades a newer base package, and resolves an explicit `package=version` plan for already-installed packages. APT simulation must exactly match that plan: additions, removals, omitted updates, duplicate operations or changed candidates fail the build. Installation uses `--only-upgrade`, `--no-remove` and `--no-install-recommends`; APT dependency consistency and the complete before/after inventory are then verified. Authentication, metadata, parsing and installation errors remain fatal.
+
+The verified plan and both inventories are retained in `/usr/local/share/qa-security/debian-refresh.json`, extracted from the built image and uploaded with container security evidence. Scheduled security builds disable Docker caching so newly published fixes can be discovered without a source edit. This intentionally refreshes OS patch versions: it is auditable exact-plan resolution, not a claim of bit-for-bit reproducibility across different build dates.
+
+`npm run container-security:selfcheck` exercises malformed evidence, injection, Debian epoch ordering, downgrade rejection, solver escape, source restrictions and false post-install success. CI and extended validation execute it through `npm run check`. This replaces the previous manually enumerated OS patch list, not the independent HIGH/CRITICAL Trivy veto, CodeQL zero-alert gate, non-root runtime or signed Dependabot governance. Upstream fixes that do not exist, require new packages, or fail qualification still block; this is not arbitrary-code autonomous remediation.

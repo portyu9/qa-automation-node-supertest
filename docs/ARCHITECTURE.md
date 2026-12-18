@@ -16,7 +16,7 @@ flowchart LR
     HC --> AX[Axios transport]
     P[Pact tests] --> HC
     APP --> ERR[Stable error middleware]
-    DOCKER[Tracked Dockerfile] --> TESTS[npm test as non-root node]
+    DOCKER[Tracked Dockerfile] --> TESTS[Direct Jest CLI as non-root node]
 
     classDef entry fill:#DDF4FF,stroke:#0969DA,color:#24292F,stroke-width:1.5px;
     classDef policy fill:#FBEFFF,stroke:#8250DF,color:#24292F,stroke-width:1.5px;
@@ -122,7 +122,7 @@ Graceful SIGTERM/SIGINT behavior belongs to the server lifecycle, not route test
 The root `Dockerfile` is a tracked test/runtime packaging contract, not an unverified deployment decoration.
 
 - the base Node image is maintained through a dedicated Docker Dependabot block;
-- CI builds the tracked Dockerfile and executes its existing `npm test` entrypoint;
+- CI builds the tracked Dockerfile and executes its direct Node/Jest entrypoint; npm is removed after the locked build-time installation;
 - the image remains non-root (`USER node`);
 - the working directory is explicitly owned by `node` so Pact can create test evidence without elevated permissions;
 - `.dockerignore` excludes `.git`, CI metadata, local dependencies, reports, Pact output, environment files, logs, and editor state from the build context.
