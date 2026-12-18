@@ -1,0 +1,63 @@
+name: dependency-lock-candidate
+
+on:
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/dependency-lock-candidate.yml'
+  workflow_dispatch:
+
+# Evidence only. This workflow cannot publish, approve, or merge a proposal.
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-lock-candidate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NPM_VERSION: 11.21.0
+
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact proposed graph without credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up governed runtime without shared cache
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify and pin declared npm toolchain
+        run: |
+          node -e 'if (require("./package.json").packageManager !== "npm@" + process.env.NPM_VERSION) throw new Error("Toolchain drift")'
+          npm install --global --ignore-scripts "npm@${NPM_VERSION}" --no-audit --no-fund
+          test "$(npm --version)" = "${NPM_VERSION}"
+      - name: Resolve script-disabled candidate and retain exact inputs
+        run: |
+          mkdir -p reports/lock-candidate
+          cp package.json reports/lock-candidate/package.json
+          cp package-lock.json reports/lock-candidate/before-package-lock.json
+          git rev-parse HEAD > reports/lock-candidate/head-sha.txt
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          cp package-lock.json reports/lock-candidate/package-lock.json
+          sha256sum reports/lock-candidate/package.json reports/lock-candidate/before-package-lock.json reports/lock-candidate/package-lock.json > reports/lock-candidate/SHA256SUMS
+      - name: Verify candidate installation and all-severity advisory status
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ls --all > reports/lock-candidate/dependency-tree.txt
+          npm audit --json --audit-level=low > reports/lock-candidate/audit.json
+      - name: Retain review-only lock evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-lock-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/lock-candidate/
+          if-no-files-found: error
+          retention-days: 14

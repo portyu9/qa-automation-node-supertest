@@ -33,6 +33,10 @@
   },
   "packageManager": "npm@11.21.0",
   "overrides": {
-    "proxy-addr": "2.0.8"
+    "proxy-addr": "2.0.8",
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.8",
+    "semver@^6": "^6.3.2",
+    "semver@^7": "^7.8.6"
   }
 }

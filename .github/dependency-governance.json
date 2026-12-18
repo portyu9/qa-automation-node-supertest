@@ -71,7 +71,8 @@
     ".github/scripts/dependency-stale-fallback.mjs",
     ".github/scripts/dependency-stale-fallback.selfcheck.mjs",
     ".github/workflows/dependency-governance-signal.yml",
-    ".github/scripts/dependency-governance-signal.selfcheck.mjs"
+    ".github/scripts/dependency-governance-signal.selfcheck.mjs",
+    ".github/workflows/dependency-lock-candidate.yml"
   ],
   "ecosystems": {
     "npm": {
