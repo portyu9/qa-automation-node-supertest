@@ -18,8 +18,9 @@
     "test:live-smoke": "node scripts/live-smoke.js",
     "workflow-pins:check": "node scripts/validate-workflow-pins.js",
     "container-policy:check": "node scripts/validate-container-policy.js",
-    "check": "node --check src/app.js && node --check src/server.js && node --check src/config.js && node --check src/correlation.js && node --check src/urlPolicy.js && node --check src/clients/postsUpstreamClient.js && node --check src/clients/upstreamError.js && node --check src/middleware/requestContext.js && node --check src/routes/posts.js && node --check src/testing/apiAgent.js && node --check src/testing/expectations.js && node --check scripts/live-smoke.js && node --check scripts/validate-ci-evidence.js && node --check scripts/validate-listener-evidence.js && node --check scripts/validate-workflow-pins.js && node --check scripts/validate-container-policy.js && npm run workflow-pins:check && npm run container-policy:check && npm run container-security:selfcheck",
-    "container-security:selfcheck": "node --test scripts/refresh-debian-security.selfcheck.js"
+    "check": "node --check src/app.js && node --check src/server.js && node --check src/config.js && node --check src/correlation.js && node --check src/urlPolicy.js && node --check src/clients/postsUpstreamClient.js && node --check src/clients/upstreamError.js && node --check src/middleware/requestContext.js && node --check src/routes/posts.js && node --check src/testing/apiAgent.js && node --check src/testing/expectations.js && node --check scripts/live-smoke.js && node --check scripts/validate-ci-evidence.js && node --check scripts/validate-listener-evidence.js && node --check scripts/validate-workflow-pins.js && node --check scripts/validate-container-policy.js && npm run workflow-pins:check && npm run container-policy:check && npm run container-security:selfcheck && npm run npm-security:selfcheck",
+    "container-security:selfcheck": "node --test scripts/refresh-debian-security.selfcheck.js",
+    "npm-security:selfcheck": "node --test scripts/validate-npm-audit.selfcheck.js scripts/npm-security-compatibility.selfcheck.js"
   },
   "license": "MIT",
   "dependencies": {
@@ -34,8 +35,8 @@
   "packageManager": "npm@11.21.0",
   "overrides": {
     "proxy-addr": "2.0.8",
-    "glob": "^14.0.6",
-    "minimatch": "^11.0.8",
+    "glob": "^14.0.9",
+    "minimatch": "^11.0.18",
     "semver@^6": "^6.3.2",
     "semver@^7": "^7.8.6"
   }

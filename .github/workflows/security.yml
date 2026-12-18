@@ -80,42 +80,18 @@ jobs:
           set -euo pipefail
           npm install --global --ignore-scripts "npm@${NPM_VERSION}" --no-audit --no-fund
           [[ "$(npm --version)" == "$NPM_VERSION" ]]
-      - name: Audit committed dependency graph at HIGH/CRITICAL severity
+      - name: Audit committed dependency graph at every advisory severity
         shell: bash
         run: |
           set -euo pipefail
+          node --test scripts/validate-npm-audit.selfcheck.js
           mkdir -p reports/security/npm
+          report="reports/security/npm/audit.json"
           set +e
-          npm audit --audit-level=high --json > reports/security/npm/audit.json
+          npm audit --audit-level=low --json > "$report"
           audit_status=$?
           set -e
-          AUDIT_STATUS="$audit_status" node - <<'NODE'
-          const fs = require('node:fs');
-          const path = 'reports/security/npm/audit.json';
-          if (!fs.existsSync(path) || fs.statSync(path).size === 0) {
-            throw new Error('npm audit did not produce JSON evidence');
-          }
-          const report = JSON.parse(fs.readFileSync(path, 'utf8'));
-          const counts = report.metadata?.vulnerabilities;
-          if (!counts) throw new Error('npm audit JSON is missing vulnerability metadata');
-          const summary = [
-            '### npm advisory gate',
-            '',
-            `- npm: \`${process.env.NPM_VERSION}\``,
-            '',
-            '| Severity | Findings |',
-            '| --- | ---: |',
-            `| Critical | ${counts.critical ?? 0} |`,
-            `| High | ${counts.high ?? 0} |`,
-            `| Moderate | ${counts.moderate ?? 0} |`,
-            `| Low | ${counts.low ?? 0} |`,
-            '',
-            '- Policy: HIGH/CRITICAL advisories fail the job.',
-            '- Scope: committed npm lock graph, including framework development dependencies.',
-            '',
-          ].join('\n');
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
-          NODE
+          AUDIT_STATUS="$audit_status" node scripts/validate-npm-audit.js "$report"
           exit "$audit_status"
       - name: Upload npm audit evidence
         if: always()
