@@ -145,99 +145,11 @@ if (securityMajors.length === 0) {
   }
 }
 
-const forbiddenOsMutations = [
-  /\bapk\s+(?:update|upgrade)\b/,
-  /\bapt(?:-get)?\s+(?:upgrade|dist-upgrade|full-upgrade)\b/,
-  /\b(?:dnf|yum|microdnf)\s+(?:update|upgrade)\b/,
-];
-if (forbiddenOsMutations.some((pattern) => pattern.test(dockerfile))) {
-  errors.push('Dockerfile must not perform floating OS upgrade operations');
-}
-
-const governedOsFixes = [
-  ['GZIP_VERSION', 'gzip', '1.13-1+deb13u1'],
-  ['PCRE2_VERSION', 'libpcre2-8-0', '10.46-1~deb13u3'],
-  ['SQLITE3_VERSION', 'libsqlite3-0', '3.46.1-7+deb13u2'],
-  ['PERL_BASE_VERSION', 'perl-base', '5.40.1-6+deb13u1'],
-];
-// OpenSSL minimum safe versions are floors, never forced downgrades of a
-// newer package from the digest-pinned base. Trivy remains fail-closed.
-const opensslFloors = [
-  ['LIBSSL_VERSION', 'libssl3t64', '3.5.7-1~deb13u3'],
-  ['OPENSSL_LEGACY_VERSION', 'openssl-provider-legacy', '3.5.7-1~deb13u3'],
-];
-
-function validateOpenSslFloorPolicy(source) {
-  const violations = [];
-  if (source.includes('--allow-downgrades')) {
-    violations.push('explicit Debian package downgrades are prohibited');
-  }
-  for (const [arg, pkg, floor] of opensslFloors) {
-    if (!source.includes('ARG ' + arg + '=' + floor)) {
-      violations.push('missing patched floor for ' + pkg);
-    }
-    if (!source.includes('"' + pkg + '" \\')) {
-      violations.push('OpenSSL package must be installed without obsolete exact version: ' + pkg);
-    }
-    if (source.includes('"' + pkg + '=${' + arg + '}"')) {
-      violations.push('pinned OpenSSL downgrade: ' + pkg);
-    }
-    const check = 'dpkg --compare-versions "$(dpkg-query -W -f=' +
-      "'${Version}' " + pkg + ')" ge "${' + arg + '}"';
-    if (!source.includes(check)) {
-      violations.push('missing ordered Debian version floor: ' + pkg);
-    }
-  }
-  const parity = "test \"$(dpkg-query -W -f='${Version}' libssl3t64)\" = " +
-    "\"$(dpkg-query -W -f='${Version}' openssl-provider-legacy)\"";
-  if (!source.includes(parity)) {
-    violations.push('OpenSSL provider and library packages must be version-aligned');
-  }
-  return violations;
-}
-errors.push(...validateOpenSslFloorPolicy(dockerfile));
-
-// Exercise the same production validator against adversarial contract edits.
-for (const [label, changed] of [
-  ['pinned downgrade', dockerfile.replace('"libssl3t64" \\', '"libssl3t64=${LIBSSL_VERSION}" \\')],
-  ['comparison weakened', dockerfile.replace(' ge "${LIBSSL_VERSION}"', ' lt "${LIBSSL_VERSION}"')],
-  ['provider floor weakened', dockerfile.replace(' ge "${OPENSSL_LEGACY_VERSION}"', ' lt "${OPENSSL_LEGACY_VERSION}"')],
-  ['minimum lowered', dockerfile.replace('ARG LIBSSL_VERSION=3.5.7-1~deb13u3', 'ARG LIBSSL_VERSION=3.5.7-1~deb13u2')],
-  ['downgrade option', dockerfile.replace('rm -rf /var/lib/apt/lists/*', 'apt-get install --allow-downgrades; rm -rf /var/lib/apt/lists/*')],
-  ['provider parity removed', dockerfile.replace(
-    "test \"$(dpkg-query -W -f='${Version}' libssl3t64)\" = \"$(dpkg-query -W -f='${Version}' openssl-provider-legacy)\"",
-    'true'
-  )],
-]) {
-  if (changed === dockerfile || validateOpenSslFloorPolicy(changed).length === 0) {
-    errors.push('unsafe OpenSSL mutation accepted: ' + label);
-  }
-}
-
-const aptUpdates = [...dockerfile.matchAll(/\bapt(?:-get)?\s+update\b/g)];
-if (aptUpdates.length > 0) {
-  if (aptUpdates.length !== 1) {
-    errors.push('Dockerfile may perform at most one package-index refresh for governed security remediation');
-  }
-  if (!dockerfile.includes('apt-get install -y --no-install-recommends')) {
-    errors.push('governed OS security remediation must disable recommended packages');
-  }
-  if (!dockerfile.includes('rm -rf /var/lib/apt/lists/*')) {
-    errors.push('governed OS security remediation must remove package-index metadata');
-  }
-
-  for (const [arg, packageName, version] of governedOsFixes) {
-    if (!dockerfile.includes(`ARG ${arg}=${version}`)) {
-      errors.push(`Dockerfile must pin ${packageName} remediation as ARG ${arg}=${version}`);
-    }
-    if (!dockerfile.includes(`"${packageName}=\${${arg}}"`)) {
-      errors.push(`Dockerfile must install exact governed version for ${packageName}`);
-    }
-    if (!dockerfile.includes(`dpkg-query -W -f='\${Version}' ${packageName}`)) {
-      errors.push(`Dockerfile must verify the installed ${packageName} version`);
-    }
-  }
-}
+// Same-release, authenticated exact-plan refresh supersedes manually enumerated
+// OS pins. Its executable regression suite retains anti-downgrade and inventory
+// consistency coverage for every installed package, not just OpenSSL.
+const { validateDockerContract } = require('./refresh-debian-security');
+errors.push(...validateDockerContract(dockerfile));
 
 for (const [arg, packageName, version] of [
   ['NPM_BRACE_EXPANSION_VERSION', 'brace-expansion', '5.0.12'],
@@ -349,9 +261,7 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-const osPolicy = aptUpdates.length > 0
-  ? 'exact-pinned and version-floor verified Debian security remediation'
-  : 'immutable base OS';
+const osPolicy = 'authenticated same-release Debian updates with exact-plan and installed-inventory verification';
 console.log(
   `Container/runtime policy: supported Node majors [${supportedMajors}] match package/lock CI/Extended matrices, security Node [${securityMajors}], and the digest-pinned container; npm/toolchain is bound across CI/Extended/Security/container; ${osPolicy}, script-disabled install, and non-root build-only npm with direct Jest runtime are consistent`
 );

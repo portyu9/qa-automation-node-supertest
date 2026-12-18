@@ -190,8 +190,18 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Prepare evidence directory
         run: mkdir -p reports/security
-      - name: Build tracked application image
-        run: docker build -t qa-supertest:security .
+      - name: Build tracked application image with fresh authenticated OS metadata
+        run: docker build --pull --no-cache -t qa-supertest:security .
+      - name: Retain verified exact Debian update evidence
+        run: |
+          docker run --rm --entrypoint node qa-supertest:security -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync("/usr/local/share/qa-security/debian-refresh.json", "utf8"));
+            if (report.schemaVersion !== 1 || report.verified !== true || !Array.isArray(report.plan) || !report.before || !report.after) {
+              throw new Error("Missing verified Debian refresh evidence");
+            }
+            process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+          ' > reports/security/debian-refresh.json
       - name: Scan built image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -232,6 +242,7 @@ jobs:
           path: |
             reports/security/container-image.json
             reports/security/container-summary.md
+            reports/security/debian-refresh.json
           if-no-files-found: error
           retention-days: 14
 

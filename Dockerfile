@@ -1,48 +1,16 @@
 FROM node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143
 
-ARG GZIP_VERSION=1.13-1+deb13u1
-# Debian 13 security floors from exact Trivy evidence. Refreshed digest images
-# may contain newer OpenSSL packages: never downgrade them to obsolete pins.
-# Keep HIGH/CRITICAL scanner veto and exact other package contracts.
-ARG APT_VERSION=3.0.4
-ARG LIBAPT_VERSION=3.0.4
-ARG ZLIB_VERSION=1:1.3.dfsg+really1.3.1-1+deb13u1
-ARG LIBZSTD_VERSION=1.5.7+dfsg-1+deb13u1
-ARG PCRE2_VERSION=10.46-1~deb13u3
-ARG SQLITE3_VERSION=3.46.1-7+deb13u2
-# OpenSSL security version floors, not unconditional downgrade targets.
-ARG LIBSSL_VERSION=3.5.7-1~deb13u3
-ARG OPENSSL_LEGACY_VERSION=3.5.7-1~deb13u3
-ARG PERL_BASE_VERSION=5.40.1-6+deb13u1
+# Resolve authenticated security/point updates for already-installed Debian
+# packages. Record exact candidates, reject downgrades/solver scope changes,
+# and require matching installed inventory before the image can be scanned.
 ARG NPM_BRACE_EXPANSION_VERSION=5.0.12
 ARG NPM_UNDICI_VERSION=6.29.1
 
 USER root
-RUN set -eux; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends \
-      "gzip=${GZIP_VERSION}" \
-      "apt=${APT_VERSION}" \
-      "libapt-pkg7.0=${LIBAPT_VERSION}" \
-      "zlib1g=${ZLIB_VERSION}" \
-      "libzstd1=${LIBZSTD_VERSION}" \
-      "libpcre2-8-0=${PCRE2_VERSION}" \
-      "libsqlite3-0=${SQLITE3_VERSION}" \
-      "libssl3t64" \
-      "openssl-provider-legacy" \
-      "perl-base=${PERL_BASE_VERSION}"; \
-    test "$(dpkg-query -W -f='${Version}' gzip)" = "${GZIP_VERSION}"; \
-    test "$(dpkg-query -W -f='${Version}' apt)" = "${APT_VERSION}"; \
-    test "$(dpkg-query -W -f='${Version}' libapt-pkg7.0)" = "${LIBAPT_VERSION}"; \
-    test "$(dpkg-query -W -f='${Version}' zlib1g)" = "${ZLIB_VERSION}"; \
-    test "$(dpkg-query -W -f='${Version}' libzstd1)" = "${LIBZSTD_VERSION}"; \
-    test "$(dpkg-query -W -f='${Version}' libpcre2-8-0)" = "${PCRE2_VERSION}"; \
-    test "$(dpkg-query -W -f='${Version}' libsqlite3-0)" = "${SQLITE3_VERSION}"; \
-    dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libssl3t64)" ge "${LIBSSL_VERSION}"; \
-    dpkg --compare-versions "$(dpkg-query -W -f='${Version}' openssl-provider-legacy)" ge "${OPENSSL_LEGACY_VERSION}"; \
-    test "$(dpkg-query -W -f='${Version}' perl-base)" = "${PERL_BASE_VERSION}"; \
-    test "$(dpkg-query -W -f='${Version}' libssl3t64)" = "$(dpkg-query -W -f='${Version}' openssl-provider-legacy)"; \
-    rm -rf /var/lib/apt/lists/*
+COPY scripts/refresh-debian-security.js /tmp/refresh-debian-security.js
+RUN node /tmp/refresh-debian-security.js \
+    && rm -f /tmp/refresh-debian-security.js \
+    && rm -rf /var/lib/apt/lists/* /tmp/qa-debian-security
 RUN npm install --global --ignore-scripts npm@11.21.0 --no-audit --no-fund \
     && test "$(npm --version)" = "11.21.0" \
     && mkdir -p /tmp/npm-security \
