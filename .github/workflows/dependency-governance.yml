@@ -6,6 +6,8 @@ on:
   pull_request:
     paths:
       - '.github/dependabot.yml'
+      - '.github/workflows/dependency-governance-signal.yml'
+      - '.github/scripts/dependency-governance-signal.selfcheck.mjs'
       - '.github/dependency-governance.json'
       - '.github/dependency-recovery.json'
       - '.github/scripts/dependency-governance.mjs'
@@ -20,10 +22,8 @@ on:
       - '.github/scripts/validate_security_stack.py'
       - '.github/workflows/security.yml'
       - '.github/workflows/dependency-governance.yml'
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled]
   workflow_run:
-    workflows: [ci, extended, security, docs]
+    workflows: [ci, extended, security, docs, dependency-governance-signal]
     types: [completed]
   schedule:
     - cron: '17 * * * *'
@@ -87,6 +87,7 @@ jobs:
           node --test \
             .github/scripts/dependency-governance.selfcheck.mjs \
             .github/scripts/dependency-governance-dataflow.selfcheck.mjs \
+            .github/scripts/dependency-governance-signal.selfcheck.mjs \
             .github/scripts/dependency-recovery-policy.selfcheck.mjs \
             .github/scripts/dependency-stale-fallback.selfcheck.mjs
           python3 -m py_compile \

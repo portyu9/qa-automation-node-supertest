@@ -4,7 +4,7 @@ Dependency updates use a two-plane model: Dependabot proposes changes; GitHub Ac
 
 ## Trust boundary
 
-The governance workflow is intentionally triggered from trusted default-branch code for `pull_request_target`, completed qualification workflows, scheduled reconciliation, and explicit manual reconciliation. Its write-capable job checks out only the default branch with credential persistence disabled. Dependency code executes only in the repository's ordinary read-only pull-request workflows.
+The write-capable governance worker runs trusted default-branch code after completed qualification workflows or an unprivileged `dependency-governance-signal`, plus accepted-main pushes, scheduled reconciliation, and explicit manual reconciliation. Its write-capable job checks out only the default branch with credential persistence disabled. Dependency code executes only in the repository's ordinary read-only pull-request workflows.
 
 Autonomous merge therefore requires evidence from three independent layers:
 
@@ -66,3 +66,11 @@ A recovery rerun does not make the dependency safe. The ordinary exact-head gate
 The governance policy, recovery policy/configuration, implementations, tests, Dependabot configuration, and privileged workflow are themselves protected from autonomous dependency changes. Modifying this control plane requires normal human-reviewed repository change management and must pass the governance self-test plus the repository's standard CI/security/documentation workflows.
 
 The intended operating principle is simple: automate repetitive maintenance, never automate uncertainty.
+
+## Public-repository event bridge
+
+GitHub began enforcing the default public-repository block on `pull_request_target` on December 2, 2026. This repository keeps that platform protection; it does not opt out. The replacement signal runs on the original opened, reopened, synchronize, ready-for-review, labeled and unlabeled PR events with `permissions: {}`, no checkout, no secrets, no artifacts and one constant notification command. Its completion wakes the trusted default-branch worker through `workflow_run`.
+
+A signal is a wake-up hint, never qualification evidence or merge authority. The worker re-fetches the live pull request, validates canonical signed bot provenance and current base, and requires every independent exact-head CI/extended/security/docs gate plus the existing owner-authenticated approval before merging. It never consumes signal artifacts or executes signal/PR source. Missing PR associations retain the existing bounded Dependabot-branch lookup. Scheduled reconciliation remains the backstop when a signal is delayed, cancelled or requires fork approval. The worker does not subscribe to its own name, preventing recursive reconciliation loops.
+
+The signal workflow and its regression checks are protected control-plane paths. The executable bridge self-check covers privilege escalation, checkout/command injection, event loss, path filters, required-gate substitution and loss of the trusted-main guard. Ordinary PR self-tests remain read-only and separate from the privileged worker.
