@@ -1,4 +1,4 @@
-FROM node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143
+FROM node:24.24.0-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7
 
 # Resolve authenticated security/point updates for already-installed Debian
 # packages. Record exact candidates, reject downgrades/solver scope changes,
