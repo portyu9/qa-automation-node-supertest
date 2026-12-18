@@ -26,10 +26,15 @@ test('every transitive glob/minimatch/semver copy respects its qualified securit
 });
 
 test('minimatch escaping retains exact literal matching', () => {
-  for (const value of ['a{b,c}[1]*(x)?.js', 'normal-file.js', 'literal[abc].js']) {
-    const pattern = minimatch.escape(value);
-    assert.equal(minimatch.minimatch(value, pattern), true);
-    assert.equal(minimatch.minimatch('unexpected-' + value, pattern), false);
+  // The published API intentionally retains brace expansions unless
+  // magicalBraces is explicit. Verify literal mode and both escape styles.
+  for (const windowsPathsNoEscape of [false, true]) {
+    const options = { magicalBraces: true, windowsPathsNoEscape };
+    for (const value of ['a{b,c}[1]*(x)?.js', 'normal-file.js', 'literal[abc].js', '!literal.js', '#literal.js']) {
+      const pattern = minimatch.escape(value, options);
+      assert.equal(minimatch.minimatch(value, pattern, options), true, JSON.stringify({ value, pattern, options }));
+      assert.equal(minimatch.minimatch('unexpected-' + value, pattern, options), false);
+    }
   }
 });
 
