@@ -20,6 +20,7 @@ permissions:
 concurrency:
   group: codeql-autofix-${{ github.repository }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   self-test:

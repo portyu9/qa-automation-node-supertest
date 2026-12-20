@@ -75,7 +75,8 @@
     ".github/workflows/dependency-lock-candidate.yml",
     "scripts/validate-npm-audit.js",
     "scripts/validate-npm-audit.selfcheck.js",
-    "scripts/npm-security-compatibility.selfcheck.js"
+    "scripts/npm-security-compatibility.selfcheck.js",
+    ".github/scripts/validate_scanner_updates.py"
   ],
   "ecosystems": {
     "npm": {

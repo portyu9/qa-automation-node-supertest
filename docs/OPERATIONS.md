@@ -215,3 +215,13 @@ The glob/minimatch overrides intentionally qualify patched major lines while ret
 `dependency-lock-candidate` can generate an exact npm-toolchain lock candidate for dependency PRs or manual inspection. It records the input manifest, before/after lockfiles, exact checked-out head, SHA256 checksums, installed dependency tree and all-severity audit. It is read-only, disables lifecycle scripts and shared caching, does not receive secrets, and cannot publish a branch, approve or merge. Candidate evidence never replaces committed-lock qualification or signed-bot provenance. Reviewed lock changes must be committed normally and pass every exact-head gate. The candidate's successful audit is not proof that uncommitted changes have reached main.
 
 Native GitHub Dependency Review remains separately diagnosed: an API403/404 is explicitly reported as degraded coverage, not represented as a successful dependency comparison. The zero-advisory npm gate and independent Trivy/CodeQL evidence do not erase that service/access limitation.
+
+## Scanner update discovery and controller queues
+
+CodeQL is pinned to the reviewed patched Action revision, and the native Actions update entry checks every calendar day at 09:00 America/New_York. Only `github/codeql-action/*` is excluded from the ordinary three-day stabilization cooldown. The npm and Docker discovery schedules, supported Node majors, immutable runtime image, verified Debian patch refresh and complete security qualifications remain unchanged.
+
+The repository-owned scanner guard runs in the required CodeQL preparation and read-only governance self-tests. Its protected source rejects hidden or duplicate policy authority, disabled or redirected update discovery, broad cooldown bypass, weekday-only schedules, obsolete/mutable/mismatched scanner pins and controller queue drift. A future immutable scanner version is permitted above the security floor; no future version is automatically trusted merely because it was discovered.
+
+Governance and Autofix retain their existing noncanceling mutex groups and now preserve up to 100 pending runs through native `queue: max`. This avoids replacing an already waiting valid wake with a later no-op. Scheduled reconciliation and fresh source/owner/qualification checks remain mandatory because queue capacity is bounded. No per-run mutex fork, approval bypass or additional credential is introduced.
+
+Native Dependency Review access is still independently tracked in issue #121. An authenticated comparison refusal is not equivalent to a clean dependency diff, and successful npm, CodeQL or image scans do not restore that native service.
