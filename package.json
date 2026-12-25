@@ -24,7 +24,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@pact-foundation/pact": "^17.1.5",
+    "@pact-foundation/pact": "^17.1.6",
     "axios": "^1.22.0",
     "express": "^5.3.0",
     "supertest": "^7.3.2"
