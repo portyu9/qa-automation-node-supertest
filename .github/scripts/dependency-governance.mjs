@@ -1891,7 +1891,7 @@ async function main() {
       (eventName === 'workflow_run' && (wake === 'main' || repairWake)))
   ) {
     try {
-      const helpers = { verifyOwnerIdentity, qualificationForHead };
+      const helpers = { verifyOwnerIdentity };
       const repair = await reconcileAudit({ api, ownerApi, config, helpers });
       console.log('Main npm audit recovery:', repair);
     } catch (error) {
