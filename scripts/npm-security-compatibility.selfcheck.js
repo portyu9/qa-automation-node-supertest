@@ -14,8 +14,8 @@ test('every transitive glob/minimatch/semver copy respects its qualified securit
   const seen = new Set();
   for (const [location, entry] of Object.entries(lock.packages)) {
     let range;
-    if (location.endsWith('node_modules/glob')) { range = '>=14.0.9 <15'; seen.add('glob'); }
-    if (location.endsWith('node_modules/minimatch')) { range = '>=11.0.18 <12'; seen.add('minimatch'); }
+    if (location.endsWith('node_modules/glob')) { range = '>=15.0.21 <16'; seen.add('glob'); }
+    if (location.endsWith('node_modules/minimatch')) { range = '>=11.0.33 <12'; seen.add('minimatch'); }
     if (location.endsWith('node_modules/semver')) {
       range = semver.major(entry.version) === 6 ? '>=6.3.2 <7' : '>=7.8.6 <8';
       seen.add('semver');
